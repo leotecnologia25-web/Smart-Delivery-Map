@@ -185,7 +185,8 @@
                 id="loginError"
                 class="login-error"
                 style="display:none;"
-                role="alert">
+                role="alert"
+                aria-live="polite">
             </div>
 
             <button
@@ -211,7 +212,6 @@
 <div class="container">
 
     <!-- SIDEBAR -->
-
     <aside class="sidebar">
 
         <div class="logo">
@@ -220,7 +220,6 @@
         </div>
 
         <!-- DASHBOARD -->
-
         <div class="dashboard">
 
             <div class="card">
@@ -246,7 +245,6 @@
         </div>
 
         <!-- BUSCA -->
-
         <div class="search-box">
             <input
                 type="text"
@@ -255,7 +253,6 @@
         </div>
 
         <!-- IMPORTAÇÃO -->
-
         <div class="upload-area">
 
             <label for="excelFile" class="upload-btn">
@@ -271,7 +268,6 @@
         </div>
 
         <!-- AÇÕES DAS ROTAS -->
-
         <div class="route-actions">
 
             <button id="loadRoutesBtn" class="action-btn">
@@ -293,7 +289,6 @@
         </div>
 
         <!-- PROGRESSO -->
-
         <div class="progress-container">
 
             <div class="progress-bar">
@@ -305,14 +300,12 @@
         </div>
 
         <!-- LISTA DE ENTREGAS -->
-
         <div
             class="delivery-list"
             id="deliveryList">
         </div>
 
         <!-- SAIR -->
-
         <button
             type="button"
             id="logoutButton"
@@ -327,7 +320,6 @@
     </aside>
 
     <!-- MAPA -->
-
     <main class="map-container">
 
         <div class="topbar">
@@ -343,7 +335,9 @@
 
         <button
             class="floating-btn"
-            onclick="locateUser()">
+            type="button"
+            onclick="locateUser()"
+            aria-label="Localizar minha posição">
             📡
         </button>
 
@@ -354,7 +348,6 @@
 <!-- =====================================
      BIBLIOTECAS E CONEXÕES
 ====================================== -->
-
 
 <!-- 1. LEAFLET -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -374,12 +367,11 @@
 <!-- 6. BANCO NA NUVEM -->
 <script src="cloud-database.js"></script>
 
-<!-- 7. AUTENTICAÇÃO -->
-<script src="login.js"></script>
-
-<!-- 8. SISTEMA PRINCIPAL -->
+<!-- 7. SISTEMA PRINCIPAL -->
 <script src="script.js"></script>
 
+<!-- 8. AUTENTICAÇÃO -->
+<script src="login.js"></script>
 
 <!-- =====================================
      SERVICE WORKER / PWA
@@ -390,7 +382,7 @@ if ('serviceWorker' in navigator) {
 
     window.addEventListener('load', () => {
 
-        navigator.serviceWorker.register('sw.js')
+        navigator.serviceWorker.register('./sw.js')
             .then(() => {
                 console.log('Routify PWA registrado!');
             })
