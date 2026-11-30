@@ -37,7 +37,7 @@ const stopRouteBtn = document.getElementById("stopRouteBtn");
 /* =========================================
 SISTEMA DE AUTENTICAÇÃO E LOGIN
 ========================================= */
-function initAuth() {
+function handleExcelUpload()  {
     const loginOverlay = document.getElementById("loginOverlay");
     const loginForm = document.getElementById("loginForm");
     const loginError = document.getElementById("loginError");
@@ -80,7 +80,7 @@ function initAuth() {
 }
 
 // Função utilitária para encerrar a sessão (Logout)
-function logout() {
+function handleExcelUpload() {
     localStorage.removeItem("routify_authenticated");
     localStorage.removeItem("routify_user");
     location.reload();
