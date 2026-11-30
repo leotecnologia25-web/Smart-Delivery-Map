@@ -118,6 +118,7 @@ if (excelInput) {
 /* =========================================
 LER PLANILHA
 ========================================= */
+
 function handleExcelUpload(event) {
     const file = event.target.files[0];
 
@@ -128,23 +129,31 @@ function handleExcelUpload(event) {
 
     const reader = new FileReader();
 
-    reader.onload = function(e) {
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const sheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[sheetName];
-        const json = XLSX.utils.sheet_to_json(sheet);
+    reader.onload = async function(e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: "array" });
+            const sheetName = workbook.SheetNames[0];
+            const sheet = workbook.Sheets[sheetName];
+            const json = XLSX.utils.sheet_to_json(sheet);
 
-        processExcelData(json);
+            await processExcelData(json);
+
+        } catch (error) {
+            console.error("Erro na importação:", error);
+            showAlert("Erro ao importar ou salvar a planilha.");
+        }
     };
 
     reader.readAsArrayBuffer(file);
 }
 
+
 /* =========================================
 PROCESSAR DADOS
 ========================================= */
-function processExcelData(data) {
+
+async function processExcelData(data) {
     importedRoutes = [];
     clearMarkers();
 
@@ -167,7 +176,22 @@ function processExcelData(data) {
     updateDashboard();
     renderDeliveryList();
 
-    showAlert(importedRoutes.length + " entregas carregadas.");
+    try {
+        await saveRoutesToCloud(importedRoutes);
+
+        showAlert(
+            importedRoutes.length +
+            " entregas importadas e salvas na nuvem!"
+        );
+
+    } catch (error) {
+        console.error("Erro ao salvar na nuvem:", error);
+
+        showAlert(
+            "Planilha carregada, mas não foi salva na nuvem: " +
+            error.message
+        );
+    }
 }
 
 /* =========================================
@@ -492,7 +516,10 @@ function showAlert(message) {
 INICIAR SISTEMA
 ========================================= */
 document.addEventListener("DOMContentLoaded", () => {
-    initAuth();
     initMap();
     locateUser();
+
+    if (importedRoutes.length > 0) {
+        loadRoutes();
+    }
 });
