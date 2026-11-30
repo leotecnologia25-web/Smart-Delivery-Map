@@ -1,1 +1,87 @@
 
+-- 1. Criar a tabela de entregas
+create table if not exists public.entregas (
+    id uuid primary key default gen_random_uuid(),
+
+    -- Proprietário do registro
+    user_id uuid not null default auth.uid()
+        references auth.users(id) on delete cascade,
+
+    -- Campos da planilha Excel
+    at_id text,
+    sequence_number text,
+    stop text,
+    bairro text,
+    city text,
+    zipcode text,
+
+    -- Campos de localização
+    latitude double precision,
+    longitude double precision,
+
+    -- Campos do cadastro de entregas
+    cliente text,
+    telefone text,
+    endereco text,
+    observacao text,
+    motorista text,
+
+    status text default 'pendente',
+    data date,
+
+    created_at timestamptz default now(),
+    updated_at timestamptz default now()
+);
+
+-- 2. Ativar segurança por linha
+alter table public.entregas enable row level security;
+
+-- 3. Retirar permissões de usuários não autenticados
+revoke all on table public.entregas from anon, authenticated;
+
+-- 4. Permitir operações somente para usuários autenticados
+grant select, insert, update, delete
+on table public.entregas to authenticated;
+
+-- 5. Criar regras individuais de acesso
+drop policy if exists "Ver somente minhas entregas"
+on public.entregas;
+
+create policy "Ver somente minhas entregas"
+on public.entregas
+for select
+to authenticated
+using ((select auth.uid()) = user_id);
+
+drop policy if exists "Inserir minhas entregas"
+on public.entregas;
+
+create policy "Inserir minhas entregas"
+on public.entregas
+for insert
+to authenticated
+with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Atualizar minhas entregas"
+on public.entregas;
+
+create policy "Atualizar minhas entregas"
+on public.entregas
+for update
+to authenticated
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Excluir minhas entregas"
+on public.entregas;
+
+create policy "Excluir minhas entregas"
+on public.entregas
+for delete
+to authenticated
+using ((select auth.uid()) = user_id);
+
+-- 6. Criar índice para melhorar as consultas
+create index if not exists idx_entregas_user_id
+on public.entregas(user_id);
+
