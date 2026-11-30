@@ -1,35 +1,39 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Routify Premium</title>
 
-    <!-- CONFIGURAÇÕES DE ENQUADRAMENTO E INSTALAÇÃO (PWA / ANDROID / MAC) -->
+    <!-- PWA -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#111827">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style"
+          content="black-translucent">
 
-    <!-- GOOGLE FONTS -->
+    <!-- FONTES -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+          rel="stylesheet">
 
-    <!-- LEAFLET CSS (Mapas confiáveis e leves) -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- LEAFLET -->
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
-    <!-- SEU CSS CUSTOMIZADO (Otimizado para Celular e Computador) -->
+    <!-- CSS -->
     <link rel="stylesheet" href="style.css">
 
-    <!-- ESTILOS EXCLUSIVOS DA TELA DE LOGIN (Responsiva e Moderna) -->
+    <!-- ESTILO DO LOGIN -->
     <style>
         .login-overlay {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
+            inset: 0;
+            width: 100%;
+            height: 100%;
             background-color: #0d1117;
             z-index: 9999;
             display: flex;
@@ -49,7 +53,7 @@
             padding: 32px;
             width: 100%;
             max-width: 400px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+            box-shadow: 0 8px 24px rgba(0,0,0,.6);
             color: #f0f6fc;
             font-family: 'Inter', sans-serif;
         }
@@ -59,11 +63,11 @@
             font-weight: 700;
             color: #38bdf8;
             margin: 0;
-            letter-spacing: -0.5px;
+            letter-spacing: -.5px;
         }
 
         .login-header p {
-            font-size: 0.875rem;
+            font-size: .875rem;
             color: #8b949e;
             margin-top: 6px;
             margin-bottom: 24px;
@@ -77,7 +81,7 @@
         }
 
         .input-group label {
-            font-size: 0.85rem;
+            font-size: .85rem;
             font-weight: 500;
             margin-bottom: 6px;
             color: #c9d1d9;
@@ -91,7 +95,6 @@
             color: #fff;
             font-size: 1rem;
             outline: none;
-            transition: border-color 0.2s;
         }
 
         .input-group input:focus {
@@ -100,11 +103,11 @@
 
         .login-error {
             color: #f85149;
-            background: rgba(248, 81, 73, 0.1);
-            border: 1px solid rgba(248, 81, 73, 0.4);
+            background: rgba(248,81,73,.1);
+            border: 1px solid rgba(248,81,73,.4);
             padding: 10px;
             border-radius: 6px;
-            font-size: 0.85rem;
+            font-size: .85rem;
             margin-bottom: 16px;
             text-align: center;
         }
@@ -113,80 +116,113 @@
             width: 100%;
             padding: 12px;
             background-color: #2563eb;
-            color: #ffffff;
+            color: #fff;
             border: none;
             border-radius: 6px;
             font-size: 1rem;
             font-weight: 600;
             cursor: pointer;
-            transition: background-color 0.2s;
         }
 
         .login-btn:hover {
             background-color: #1d4ed8;
         }
 
+        .login-btn:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+
         .login-footer {
             margin-top: 24px;
-            font-size: 0.75rem;
+            font-size: .75rem;
             color: #6e7681;
             text-align: center;
         }
     </style>
 </head>
+
 <body>
 
 <!-- =====================================
-TELA DE LOGIN (MODAL / OVERLAY)
+     LOGIN ROUTIFY
 ====================================== -->
+
 <div id="loginOverlay" class="login-overlay">
+
     <div class="login-card">
+
         <div class="login-header">
             <h1>ROUTIFY</h1>
             <p>Acesse com suas credenciais de entregador/gestor</p>
         </div>
-        
+
         <form id="loginForm">
+
             <div class="input-group">
-                <label for="username">Usuário / E-mail</label>
-                <input type="text" id="username" placeholder="Digite seu usuário" required autocomplete="username">
+                <label for="username">E-mail</label>
+
+                <input
+                    type="email"
+                    id="username"
+                    placeholder="Digite seu e-mail"
+                    required
+                    autocomplete="username">
             </div>
 
             <div class="input-group">
                 <label for="password">Senha</label>
-                <input type="password" id="password" placeholder="Digite sua senha" required autocomplete="current-password">
+
+                <input
+                    type="password"
+                    id="password"
+                    placeholder="Digite sua senha"
+                    required
+                    autocomplete="current-password">
             </div>
 
-            <div id="loginError" class="login-error" style="display: none;">
-                ⚠️ Usuário ou senha incorretos! (Teste: admin / LcRmM#)
+            <div
+                id="loginError"
+                class="login-error"
+                style="display:none;"
+                role="alert">
             </div>
 
-            <button type="submit" class="login-btn">Entrar no Sistema</button>
+            <button
+                type="submit"
+                id="loginButton"
+                class="login-btn">
+                Entrar no Sistema
+            </button>
+
         </form>
 
         <footer class="login-footer">
             Routify Premium © 2026 • Acesso Restrito
         </footer>
+
     </div>
 </div>
 
+<!-- =====================================
+     SISTEMA PRINCIPAL
+====================================== -->
+
 <div class="container">
 
-    <!-- =====================================
-    SIDEBAR (PAINEL DE CONTROLE)
-    ====================================== -->
+    <!-- SIDEBAR -->
+
     <aside class="sidebar">
 
-        <!-- LOGO -->
         <div class="logo">
             <h1>ROUTIFY</h1>
             <p>Sistema inteligente de entregas em tempo real</p>
         </div>
 
-        <!-- =====================================
-        DASHBOARD (MÉTRICAS DIÁRIAS)
-        ====================================== -->
+        <!-- DASHBOARD -->
+
         <div class="dashboard">
+
             <div class="card">
                 <span>Total Entregas</span>
                 <h2 id="totalDeliveries">0</h2>
@@ -206,75 +242,108 @@ TELA DE LOGIN (MODAL / OVERLAY)
                 <span>Concluídas</span>
                 <h2 id="completedRoutes">0</h2>
             </div>
+
         </div>
 
-        <!-- =====================================
-        BUSCA / FILTRO DE ENTREGAS
-        ====================================== -->
+        <!-- BUSCA -->
+
         <div class="search-box">
-            <input type="text" id="searchInput" placeholder="Buscar bairro ou entrega...">
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="Buscar bairro ou entrega...">
         </div>
 
-        <!-- =====================================
-        IMPORTAÇÃO DE PLANILHAS (EXCEL / CSV)
-        ====================================== -->
+        <!-- IMPORTAÇÃO -->
+
         <div class="upload-area">
-            <!-- O label atua como o botão visual moderno -->
+
             <label for="excelFile" class="upload-btn">
                 📂 Importar Excel
             </label>
-            <!-- Input oculto para preservar a estética limpa no mobile -->
-            <input type="file" id="excelFile" accept=".xlsx, .xls, .csv" style="display: none;">
+
+            <input
+                type="file"
+                id="excelFile"
+                accept=".xlsx,.xls,.csv"
+                style="display:none;">
+
         </div>
 
-        <!-- =====================================
-        AÇÕES DA ROTA
-        ====================================== -->
+        <!-- AÇÕES DAS ROTAS -->
+
         <div class="route-actions">
-            <button id="loadRoutesBtn" class="action-btn">📍 Carregar Rotas</button>
-            <button id="groupRoutesBtn" class="action-btn secondary">🧠 Agrupar Bairros</button>
-            <button id="startRouteBtn" class="action-btn success">▶ Iniciar Rotas</button>
-            <button id="stopRouteBtn" class="action-btn danger">⛔ Parar Rotas</button>
+
+            <button id="loadRoutesBtn" class="action-btn">
+                📍 Carregar Rotas
+            </button>
+
+            <button id="groupRoutesBtn" class="action-btn secondary">
+                🧠 Agrupar Bairros
+            </button>
+
+            <button id="startRouteBtn" class="action-btn success">
+                ▶ Iniciar Rotas
+            </button>
+
+            <button id="stopRouteBtn" class="action-btn danger">
+                ⛔ Parar Rotas
+            </button>
+
         </div>
 
-        <!-- =====================================
-        BARRA DE PROGRESSO EM TEMPO REAL
-        ====================================== -->
+        <!-- PROGRESSO -->
+
         <div class="progress-container">
+
             <div class="progress-bar">
-                <div id="progressFill" style="width: 0%;"></div>
+                <div id="progressFill" style="width:0%;"></div>
             </div>
+
             <span id="progressText">0%</span>
+
         </div>
 
-        <!-- =====================================
-        LISTA DE CARDS DINÂMICOS (ALIMENTADA PELO JS)
-        ====================================== -->
-        <div class="delivery-list" id="deliveryList"></div>
+        <!-- LISTA DE ENTREGAS -->
 
-        <!-- FOOTER -->
+        <div
+            class="delivery-list"
+            id="deliveryList">
+        </div>
+
+        <!-- SAIR -->
+
+        <button
+            type="button"
+            id="logoutButton"
+            class="action-btn danger">
+            🚪 Sair do Sistema
+        </button>
+
         <footer class="footer">
             Routify Premium © 2026
         </footer>
 
     </aside>
 
-    <!-- =====================================
-    MAPA CONTAINER
-    ====================================== -->
+    <!-- MAPA -->
+
     <main class="map-container">
 
-        <!-- OVERLAY DE INFORMAÇÕES NO TOPO DO MAPA -->
         <div class="topbar">
             <h2>📍 Mapa Inteligente</h2>
-            <p>Agrupamento automático de bairros semelhantes, otimização de entregas e integração com Waze.</p>
+
+            <p>
+                Agrupamento automático de bairros semelhantes,
+                otimização de entregas e integração com Waze.
+            </p>
         </div>
 
-        <!-- DIV ALVO ONDE O LEAFLET CONSTRÓI O MAPA -->
         <div id="map"></div>
 
-        <!-- BOTÃO FLUTUANTE DO GPS (LOCALIZAÇÃO DO MOTORISTA) -->
-        <button class="floating-btn" onclick="locateUser()">
+        <button
+            class="floating-btn"
+            onclick="locateUser()">
             📡
         </button>
 
@@ -283,67 +352,53 @@ TELA DE LOGIN (MODAL / OVERLAY)
 </div>
 
 <!-- =====================================
-DEPENDÊNCIAS E SCRIPTS (ORDEM CRÍTICA)
-===================================== -->
+     BIBLIOTECAS E CONEXÕES
+====================================== -->
 
-<!-- 1. Motor de Mapas Leaflet -->
+<!-- 1. LEAFLET -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-<!-- 2. Parser de Planilhas SheetJS -->
+<!-- 2. EXCEL -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
-<!-- 3. Banco de Dados Local (Carrega primeiro para preparar as funções de persistência) -->
+<!-- 3. SUPABASE -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- 4. CONFIGURAÇÃO SUPABASE -->
+<script src="supabase.js"></script>
+
+<!-- 5. BANCO DE DADOS -->
 <script src="database.js"></script>
 
-<!-- 4. Lógica de Negócios e Interface Mapas (Carrega por último consumindo as funções acima) -->
+<!-- 6. SISTEMA PRINCIPAL -->
 <script src="script.js"></script>
 
-<!-- 5. Script de Controle de Acesso e Login -->
+<!-- 7. AUTENTICAÇÃO -->
+<script src="login.js"></script>
+
+<!-- =====================================
+     SERVICE WORKER / PWA
+====================================== -->
+
 <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const loginOverlay = document.getElementById('loginOverlay');
-        const loginForm = document.getElementById('loginForm');
-        const loginError = document.getElementById('loginError');
+if ('serviceWorker' in navigator) {
 
-        // Verifica se já está autenticado anteriormente via localStorage
-        if (localStorage.getItem('routify_authenticated') === 'true') {
-            loginOverlay.classList.add('hidden');
-        }
+    window.addEventListener('load', () => {
 
-        // Validação das credenciais
-        loginForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-
-            const userVal = document.getElementById('username').value.trim();
-            const passVal = document.getElementById('password').value.trim();
-
-            // Credenciais de exemplo (altere conforme sua preferência)
-            const USUARIO_CORRETO = "admin";
-            const SENHA_CORRETA = "123456";
-
-            if (userVal === USUARIO_CORRETO && passVal === SENHA_CORRETA) {
-                localStorage.setItem('routify_authenticated', 'true');
-                loginOverlay.classList.add('hidden');
-                loginError.style.display = 'none';
-
-                // Redimensiona o mapa Leaflet caso fique oculto inicialmente
-                if (typeof map !== 'undefined' && map.invalidateSize) {
-                    setTimeout(() => map.invalidateSize(), 300);
-                }
-            } else {
-                loginError.style.display = 'block';
-            }
-        });
-    });
-</script>
-
-<!-- 6. Registro do Service Worker (Ativa o funcionamento PWA Offline / Instalação) -->
-<script>
-    if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('sw.js')
-            .then(() => console.log("Service Worker do Routify registrado com sucesso!"))
-            .catch(err => console.error("Falha ao registrar Service Worker:", err));
-    }
+            .then(() => {
+                console.log('Routify PWA registrado!');
+            })
+            .catch(error => {
+                console.error(
+                    'Erro ao registrar Service Worker:',
+                    error
+                );
+            });
+
+    });
+
+}
 </script>
 
 </body>
