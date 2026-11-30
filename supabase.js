@@ -1,10 +1,23 @@
+/* =========================================
+   ROUTIFY PREMIUM
+   CONEXÃO COM SUPABASE
+========================================= */
+
 const SUPABASE_URL = "https://zgbumkmcewxmhhgcqyhs.supabase.co";
 
-const SUPABASE_ANON_KEY = "cole";
+// Cole aqui sua Publishable Key do Supabase.
+// Não coloque a Secret Key neste arquivo.
+const SUPABASE_ANON_KEY = "COLE_SUA_PUBLISHABLE_KEY_AQUI";
 
-const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_ANON_KEY
-);
+if (!window.supabase || !window.supabase.createClient) {
+    console.error("Biblioteca do Supabase não foi carregada.");
+} else {
+    const supabaseClient = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY
+    );
 
-window.supabaseClient = supabaseClient;
+    window.supabaseClient = supabaseClient;
+
+    console.log("Supabase conectado com sucesso.");
+}
