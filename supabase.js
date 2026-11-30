@@ -1,7 +1,7 @@
 
-const SUPABASE_URL = "sb_publishable_KxEttyxTox06HCmpAadBIg_A8o-y0Ta";
+const SUPABASE_URL = "https://zgbumkmcewxmhhgcqyhs.supabase.co/rest/v1/";
 
-const SUPABASE_ANON_KEY = "COLE_SUA_PUBLISHABLE_KEY";
+const SUPABASE_ANON_KEY = "sb_publishable_KxEttyxTox06HCmpAadBIg_A8o-y0Ta";
 
 const supabaseClient = window.supabase.createClient(
     SUPABASE_URL,
