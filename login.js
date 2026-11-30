@@ -1,4 +1,3 @@
-
 /* =========================================
    ROUTIFY PREMIUM
    AUTENTICAÇÃO SUPABASE
@@ -13,6 +12,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const loginButton = document.getElementById("loginButton");
     const logoutButton = document.getElementById("logoutButton");
 
+    // -----------------------------------------
+    // FUNÇÕES DE INTERFACE
+    // -----------------------------------------
+
     function showLogin() {
         loginOverlay?.classList.remove("hidden");
     }
@@ -20,8 +23,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     function hideLogin() {
         loginOverlay?.classList.add("hidden");
 
+        // Atualiza o mapa quando o login é fechado.
         if (window.map) {
-            setTimeout(() => window.map.invalidateSize(), 300);
+            setTimeout(() => {
+                window.map.invalidateSize();
+            }, 300);
         }
     }
 
@@ -32,12 +38,65 @@ document.addEventListener("DOMContentLoaded", async () => {
         loginError.style.display = "block";
     }
 
+    function clearError() {
+        if (!loginError) return;
+
+        loginError.textContent = "";
+        loginError.style.display = "none";
+    }
+
+    function setLoginLoading(loading) {
+        if (!loginButton) return;
+
+        loginButton.disabled = loading;
+        loginButton.textContent = loading
+            ? "Entrando..."
+            : "Entrar no Sistema";
+    }
+
+    function showSystemAlert(message) {
+        if (typeof showAlert === "function") {
+            showAlert(message);
+        } else {
+            console.log(message);
+        }
+    }
+
+    function clearLocalRoutes() {
+        if (typeof importedRoutes !== "undefined") {
+            importedRoutes = [];
+        }
+
+        if (typeof updateDashboard === "function") {
+            updateDashboard();
+        }
+
+        if (typeof renderDeliveryList === "function") {
+            renderDeliveryList();
+        }
+    }
+
+    // -----------------------------------------
+    // VERIFICA CONEXÃO COM SUPABASE
+    // -----------------------------------------
+
     if (!client) {
-        showError("Não foi possível conectar ao Supabase.");
+        showLogin();
+        showError(
+            "Supabase não conectado. Confira o arquivo supabase.js e a ordem dos scripts."
+        );
+
+        console.error(
+            "window.supabaseClient não foi encontrado."
+        );
+
         return;
     }
 
-    // Atualiza a tela conforme o estado da autenticação.
+    // -----------------------------------------
+    // OBSERVA ALTERAÇÕES NA AUTENTICAÇÃO
+    // -----------------------------------------
+
     client.auth.onAuthStateChange((event, session) => {
         if (session) {
             hideLogin();
@@ -46,85 +105,168 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
 
-    // Verifica se já existe uma sessão ativa.
-    const { data, error } = await client.auth.getSession();
+    // -----------------------------------------
+    // LOGIN COM E-MAIL E SENHA
+    // -----------------------------------------
 
-    if (error) {
-        console.error("Erro ao verificar sessão:", error);
-        showLogin();
-        return;
-    }
-
-    if (data.session) {
-        hideLogin();
-
-        try {
-            await loadLatestRoutesFromCloud();
-        } catch (err) {
-            console.error("Erro ao carregar entregas:", err);
-            showAlert("Não foi possível carregar as entregas da nuvem.");
-        }
-    } else {
-        showLogin();
-    }
-
-    // Entrar no sistema.
     loginForm?.addEventListener("submit", async (event) => {
         event.preventDefault();
 
-        const email = document.getElementById("username").value.trim();
-        const password = document.getElementById("password").value;
+        clearError();
 
-        if (loginError) {
-            loginError.style.display = "none";
+        const emailInput = document.getElementById("username");
+        const passwordInput = document.getElementById("password");
+
+        const email = emailInput?.value.trim() || "";
+        const password = passwordInput?.value || "";
+
+        if (!email || !password) {
+            showError("Informe seu e-mail e sua senha.");
+            return;
         }
 
-        if (loginButton) {
-            loginButton.disabled = true;
-            loginButton.textContent = "Entrando...";
-        }
+        setLoginLoading(true);
 
-        const { data: loginData, error: loginErrorResult } =
-            await client.auth.signInWithPassword({
+        try {
+            const { data, error } = await client.auth.signInWithPassword({
                 email,
                 password
             });
 
-        if (loginButton) {
-            loginButton.disabled = false;
-            loginButton.textContent = "Entrar no Sistema";
-        }
+            if (error) {
+                console.error("Erro Supabase Login:", error);
 
-        if (loginErrorResult) {
-            showError("E-mail ou senha inválidos.");
-            return;
-        }
+                if (error.message === "Invalid login credentials") {
+                    showError(
+                        "E-mail ou senha incorretos. Confira seus dados."
+                    );
+                } else if (error.message === "Email not confirmed") {
+                    showError(
+                        "Seu e-mail ainda não foi confirmado no Supabase."
+                    );
+                } else {
+                    showError("Erro ao entrar: " + error.message);
+                }
 
-        hideLogin();
+                return;
+            }
+
+            if (!data.session) {
+                showError(
+                    "O login não gerou uma sessão. Tente novamente."
+                );
+                return;
+            }
+
+            hideLogin();
+
+            try {
+                if (typeof loadLatestRoutesFromCloud === "function") {
+                    await loadLatestRoutesFromCloud();
+                }
+
+                showSystemAlert("Bem-vindo ao Routify Premium!");
+            } catch (loadError) {
+                console.error(
+                    "Erro ao carregar entregas da nuvem:",
+                    loadError
+                );
+
+                showSystemAlert(
+                    "Login realizado, mas não foi possível carregar as entregas da nuvem."
+                );
+            }
+
+        } catch (error) {
+            console.error("Falha inesperada no login:", error);
+
+            showError(
+                "Não foi possível conectar ao servidor. Verifique sua internet e tente novamente."
+            );
+
+        } finally {
+            setLoginLoading(false);
+        }
+    });
+
+    // -----------------------------------------
+    // ENCERRAR SESSÃO
+    // -----------------------------------------
+
+    logoutButton?.addEventListener("click", async () => {
+        logoutButton.disabled = true;
 
         try {
-            await loadLatestRoutesFromCloud();
-            showAlert("Bem-vindo ao Routify Premium!");
-        } catch (err) {
-            console.error("Erro ao carregar entregas:", err);
-            showAlert("Login realizado, mas houve erro ao carregar as entregas.");
+            const { error } = await client.auth.signOut();
+
+            if (error) {
+                console.error("Erro ao sair:", error);
+                showSystemAlert(
+                    "Não foi possível encerrar a sessão."
+                );
+                return;
+            }
+
+            clearLocalRoutes();
+            showLogin();
+            showSystemAlert("Você saiu do sistema.");
+
+        } catch (error) {
+            console.error("Falha ao encerrar sessão:", error);
+
+            showSystemAlert(
+                "Ocorreu um erro ao tentar sair do sistema."
+            );
+
+        } finally {
+            logoutButton.disabled = false;
         }
     });
 
-    // Sair do sistema.
-    logoutButton?.addEventListener("click", async () => {
-        const { error: logoutError } = await client.auth.signOut();
+    // -----------------------------------------
+    // RESTAURAR SESSÃO EXISTENTE
+    // -----------------------------------------
 
-        if (logoutError) {
-            console.error("Erro ao sair:", logoutError);
-            showAlert("Não foi possível encerrar a sessão.");
+    try {
+        const { data, error } = await client.auth.getSession();
+
+        if (error) {
+            console.error("Erro ao verificar sessão:", error);
+            showLogin();
+            showError(
+                "Não foi possível verificar sua sessão. Tente entrar novamente."
+            );
             return;
         }
 
-        importedRoutes = [];
-        updateDashboard();
-        renderDeliveryList();
-        showAlert("Você saiu do sistema.");
-    });
-});
+        if (data.session) {
+            hideLogin();
 
+            try {
+                if (typeof loadLatestRoutesFromCloud === "function") {
+                    await loadLatestRoutesFromCloud();
+                }
+            } catch (loadError) {
+                console.error(
+                    "Erro ao carregar entregas da nuvem:",
+                    loadError
+                );
+
+                showSystemAlert(
+                    "Sua sessão está ativa, mas houve um erro ao carregar as entregas."
+                );
+            }
+
+        } else {
+            showLogin();
+        }
+
+    } catch (error) {
+        console.error("Erro ao restaurar sessão:", error);
+
+        showLogin();
+        showError(
+            "Não foi possível verificar sua sessão. Atualize a página e tente novamente."
+        );
+    }
+});
