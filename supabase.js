@@ -9,3 +9,4 @@ const supabaseClient = window.supabase.createClient(
 );
 
 window.supabaseClient = supabaseClient;
+console.log("ROUTIFY PREMIUM: Supabase conectado!");
