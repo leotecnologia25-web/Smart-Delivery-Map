@@ -7,7 +7,7 @@ const SUPABASE_URL = "https://zgbumkmcewxmhhgcqyhs.supabase.co";
 
 // Cole aqui sua Publishable Key do Supabase.
 // Não coloque a Secret Key neste arquivo.
-const SUPABASE_ANON_KEY = "COLE_SUA_PUBLISHABLE_KEY_AQUI";
+const SUPABASE_ANON_KEY = "sb_publishable_KxEttyxTox06HCmpAadBIg_A8o-y0Ta";
 
 if (!window.supabase || !window.supabase.createClient) {
     console.error("Biblioteca do Supabase não foi carregada.");
