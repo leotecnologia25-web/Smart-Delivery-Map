@@ -1,8 +1,7 @@
 
+const SUPABASE_URL = "COLE_SEU_PROJECT_URL";
 
-const SUPABASE_URL = "COLE_SEU_PROJECT_URL_AQUI";
-
-const SUPABASE_ANON_KEY = "COLE_SUA_PUBLISHABLE_KEY_AQUI";
+const SUPABASE_ANON_KEY = "COLE_SUA_PUBLISHABLE_KEY";
 
 const supabaseClient = window.supabase.createClient(
     SUPABASE_URL,
