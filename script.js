@@ -1,34 +1,28 @@
 
-/* =========================================
+/* =====================================================
    ROUTIFY PREMIUM
    SCRIPT.JS COMPLETO
-   INTEGRAÇÃO SUPABASE + EXCEL + MAPA
-========================================= */
+   Excel + Leaflet + Waze + Supabase
+===================================================== */
 
 
-/* =========================================
-   MAPA GLOBAL
-========================================= */
+/* =====================================================
+   1. VARIÁVEIS GLOBAIS
+===================================================== */
 
-let map;
-
-
-/* =========================================
-   DADOS GLOBAIS
-========================================= */
+let map = null;
 
 let importedRoutes = [];
 let routeMarkers = [];
 let groupedRoutes = {};
 
 let routeStarted = false;
-let currentRouteIndex = 0;
-let routeTimer = null;
+let currentRouteIndex = -1;
 
 
-/* =========================================
-   ELEMENTOS HTML
-========================================= */
+/* =====================================================
+   2. ELEMENTOS HTML
+===================================================== */
 
 const excelInput = document.getElementById("excelFile");
 
@@ -50,21 +44,31 @@ const startRouteBtn = document.getElementById("startRouteBtn");
 const stopRouteBtn = document.getElementById("stopRouteBtn");
 
 
-/* =========================================
-   INICIALIZAR MAPA
-========================================= */
+/* =====================================================
+   3. INICIALIZAR MAPA
+===================================================== */
 
 function initMap() {
+
+    const mapElement = document.getElementById("map");
+
+    if (!mapElement) {
+        console.error("Elemento #map não encontrado no HTML.");
+        return;
+    }
+
+    if (typeof L === "undefined") {
+        console.error("Leaflet não foi carregado.");
+        showAlert("Biblioteca do mapa não foi carregada.");
+        return;
+    }
 
     if (map) {
         map.remove();
     }
 
-    map = L.map("map", {
-        zoomControl: true
-    }).setView([-2.5307, -44.3068], 12);
+    map = L.map("map").setView([-2.5307, -44.3068], 12);
 
-    // Disponibiliza o mapa para o login.js.
     window.map = map;
 
     L.tileLayer(
@@ -81,23 +85,41 @@ function initMap() {
 }
 
 
-/* =========================================
-   UPLOAD EXCEL
-========================================= */
+/* =====================================================
+   4. CONVERTER COORDENADAS
+===================================================== */
 
-if (excelInput) {
+function parseCoordinate(value) {
 
-    excelInput.addEventListener("change", handleExcelUpload);
+    if (
+        value === null ||
+        value === undefined ||
+        String(value).trim() === ""
+    ) {
+        return null;
+    }
 
+    const number = Number(
+        String(value).trim().replace(",", ".")
+    );
+
+    return Number.isFinite(number) ? number : null;
 }
 
+
+/* =====================================================
+   5. IMPORTAR PLANILHA EXCEL
+===================================================== */
+
+if (excelInput) {
+    excelInput.addEventListener("change", handleExcelUpload);
+}
 
 function handleExcelUpload(event) {
 
     const file = event.target.files[0];
 
     if (!file) {
-        showAlert("Selecione uma planilha.");
         return;
     }
 
@@ -108,23 +130,24 @@ function handleExcelUpload(event) {
         !fileName.endsWith(".xls") &&
         !fileName.endsWith(".csv")
     ) {
-        showAlert("Formato de arquivo não permitido.");
+        showAlert("Selecione um arquivo Excel ou CSV válido.");
         excelInput.value = "";
         return;
     }
 
     if (typeof XLSX === "undefined") {
-        showAlert("Biblioteca Excel não carregada.");
+        showAlert("Biblioteca Excel não foi carregada.");
+        excelInput.value = "";
         return;
     }
 
     const reader = new FileReader();
 
-    reader.onload = async function(event) {
+    reader.onload = async function(loadEvent) {
 
         try {
 
-            const binaryData = new Uint8Array(event.target.result);
+            const binaryData = new Uint8Array(loadEvent.target.result);
 
             const workbook = XLSX.read(binaryData, {
                 type: "array"
@@ -138,79 +161,51 @@ function handleExcelUpload(event) {
 
             const sheet = workbook.Sheets[sheetName];
 
-            const json = XLSX.utils.sheet_to_json(sheet, {
+            const data = XLSX.utils.sheet_to_json(sheet, {
                 defval: ""
             });
 
-            if (!json.length) {
-                throw new Error("Nenhuma entrega encontrada na planilha.");
+            if (!data.length) {
+                throw new Error("Nenhuma entrega encontrada.");
             }
 
-            await processExcelData(json);
+            await processExcelData(data);
 
         } catch (error) {
 
-            console.error("Erro na importação:", error);
+            console.error("Erro ao importar Excel:", error);
 
-            showAlert(
-                "Erro ao importar planilha: " + error.message
-            );
+            showAlert("Erro na importação: " + error.message);
 
         } finally {
 
             excelInput.value = "";
-
         }
-
     };
 
     reader.onerror = function() {
 
         showAlert("Não foi possível ler o arquivo.");
 
+        excelInput.value = "";
     };
 
     reader.readAsArrayBuffer(file);
-
 }
 
 
-/* =========================================
-   CONVERTER COORDENADAS
-========================================= */
-
-function parseCoordinate(value) {
-
-    if (value === null || value === undefined || value === "") {
-        return null;
-    }
-
-    const number = Number(
-        String(value).replace(",", ".")
-    );
-
-    return Number.isFinite(number) ? number : null;
-
-}
-
-
-/* =========================================
-   PROCESSAR DADOS DO EXCEL
-========================================= */
+/* =====================================================
+   6. PROCESSAR DADOS DO EXCEL
+===================================================== */
 
 async function processExcelData(data) {
 
     if (!Array.isArray(data) || data.length === 0) {
-
-        showAlert("A planilha não contém entregas.");
-
+        showAlert("Nenhuma entrega encontrada.");
         return;
-
     }
 
-    const newRoutes = [];
-
-    data.forEach(row => {
+    const newRoutes = data.map(row => {
 
         const latitude = parseCoordinate(row["Latitude"]);
         const longitude = parseCoordinate(row["Longitude"]);
@@ -223,7 +218,9 @@ async function processExcelData(data) {
             longitude >= -180 &&
             longitude <= 180;
 
-        const item = {
+        return {
+
+            id: null,
 
             atId: String(row["AT ID"] || ""),
             sequence: String(row["Sequence"] || ""),
@@ -231,30 +228,19 @@ async function processExcelData(data) {
 
             bairro: String(row["Bairro"] || ""),
             city: String(row["City"] || ""),
-
             zipcode: String(row["Zipcode/Postal code"] || ""),
 
             latitude: validCoordinates ? latitude : null,
             longitude: validCoordinates ? longitude : null,
 
             status: "pendente"
-
         };
-
-        newRoutes.push(item);
-
     });
 
-    // Substitui as entregas exibidas.
-    importedRoutes = newRoutes;
-
     routeStarted = false;
-    currentRouteIndex = 0;
+    currentRouteIndex = -1;
 
-    if (routeTimer) {
-        clearTimeout(routeTimer);
-        routeTimer = null;
-    }
+    importedRoutes = newRoutes;
 
     groupedRoutes = {};
 
@@ -263,64 +249,70 @@ async function processExcelData(data) {
     sortRoutesAlphabetically();
 
     updateDashboard();
-
+    updateProgress();
     renderDeliveryList();
 
-    updateProgress();
-
-    // Salvar no Supabase.
     try {
 
         if (typeof saveRoutesToCloud !== "function") {
-
-            throw new Error(
-                "Arquivo cloud-database.js não carregado."
-            );
-
+            throw new Error("Arquivo cloud-database.js não foi carregado.");
         }
 
         await saveRoutesToCloud(importedRoutes);
 
+        updateDashboard();
+        updateProgress();
+        renderDeliveryList();
+
         showAlert(
             importedRoutes.length +
-            " entregas importadas e salvas na nuvem!"
+            " entregas importadas e salvas no Supabase!"
         );
 
     } catch (error) {
 
-        console.error("Erro ao salvar no Supabase:", error);
+        console.error("Erro ao salvar entregas:", error);
 
         showAlert(
-            "Entregas carregadas na tela, mas não foram salvas na nuvem: " +
+            "A planilha foi carregada, mas não foi possível salvar no Supabase: " +
             error.message
         );
-
     }
-
 }
 
 
-/* =========================================
-   ORDENAR BAIRROS
-========================================= */
+/* =====================================================
+   7. ORDENAR ENTREGAS
+===================================================== */
 
 function sortRoutesAlphabetically() {
 
     importedRoutes.sort((a, b) => {
 
-        return String(a.bairro || "").localeCompare(
-            String(b.bairro || ""),
+        const bairroA = String(a.bairro || "");
+        const bairroB = String(b.bairro || "");
+
+        const comparison = bairroA.localeCompare(
+            bairroB,
             "pt-BR"
         );
 
-    });
+        if (comparison !== 0) {
+            return comparison;
+        }
 
+        return String(a.sequence || "").localeCompare(
+            String(b.sequence || ""),
+            "pt-BR",
+            { numeric: true }
+        );
+    });
 }
 
 
-/* =========================================
-   ATUALIZAR DASHBOARD
-========================================= */
+/* =====================================================
+   8. ATUALIZAR DASHBOARD
+===================================================== */
 
 function updateDashboard() {
 
@@ -328,31 +320,28 @@ function updateDashboard() {
         totalDeliveries.textContent = importedRoutes.length;
     }
 
-    const bairros = {};
+    const neighborhoods = new Set();
 
     importedRoutes.forEach(route => {
 
         const bairro = normalizeText(route.bairro);
 
         if (bairro) {
-            bairros[bairro] = true;
+            neighborhoods.add(bairro);
         }
-
     });
 
     if (groupedStreets) {
-        groupedStreets.textContent = Object.keys(bairros).length;
+        groupedStreets.textContent = neighborhoods.size;
     }
 
     const completed = importedRoutes.filter(
         route => route.status === "concluida"
     ).length;
 
-    const active = routeStarted
-        ? Math.max(0, importedRoutes.length - currentRouteIndex)
-        : importedRoutes.filter(
-            route => route.status === "em_rota"
-        ).length;
+    const active = importedRoutes.filter(
+        route => route.status === "em_rota"
+    ).length;
 
     if (completedRoutes) {
         completedRoutes.textContent = completed;
@@ -361,17 +350,18 @@ function updateDashboard() {
     if (inRoute) {
         inRoute.textContent = active;
     }
-
 }
 
 
-/* =========================================
-   RENDERIZAR LISTA DE ENTREGAS
-========================================= */
+/* =====================================================
+   9. RENDERIZAR LISTA DE ENTREGAS
+===================================================== */
 
 function renderDeliveryList() {
 
-    if (!deliveryList) return;
+    if (!deliveryList) {
+        return;
+    }
 
     deliveryList.innerHTML = "";
 
@@ -379,12 +369,18 @@ function renderDeliveryList() {
 
         const card = document.createElement("div");
 
-        card.classList.add("delivery");
-
+        card.className = "delivery";
         card.id = "delivery-" + index;
 
+        if (
+            route.status === "em_rota" &&
+            index === currentRouteIndex
+        ) {
+            card.classList.add("active");
+        }
+
         const title = document.createElement("h3");
-        title.textContent = "🚚 " + route.atId;
+        title.textContent = "🚚 " + (route.atId || "Entrega");
 
         const neighborhood = document.createElement("p");
         neighborhood.textContent = "Bairro: " + route.bairro;
@@ -395,12 +391,11 @@ function renderDeliveryList() {
         const zipcode = document.createElement("p");
         zipcode.textContent = "CEP: " + route.zipcode;
 
-        const stop = document.createElement("div");
-        stop.classList.add("badge");
-        stop.textContent = "📍 Stop: " + route.stop;
+        const stop = document.createElement("p");
+        stop.textContent = "Stop: " + route.stop;
 
         const status = document.createElement("p");
-        status.textContent = "Status: " + (route.status || "pendente");
+        status.textContent = "Status: " + route.status;
 
         card.appendChild(title);
         card.appendChild(neighborhood);
@@ -409,41 +404,107 @@ function renderDeliveryList() {
         card.appendChild(stop);
         card.appendChild(status);
 
+        // Botão Waze
         const wazeButton = document.createElement("button");
 
-        wazeButton.classList.add("waze-btn");
+        wazeButton.type = "button";
+        wazeButton.className = "waze-btn";
         wazeButton.textContent = "🗺 Abrir no Waze";
 
         wazeButton.addEventListener("click", () => {
 
-            openWaze(route.latitude, route.longitude);
+            openWaze(
+                route.latitude,
+                route.longitude
+            );
 
         });
 
         card.appendChild(wazeButton);
 
+        // Botão Encerrar entrega
+        if (
+            route.status === "em_rota" &&
+            index === currentRouteIndex
+        ) {
+
+            const finishButton = document.createElement("button");
+
+            finishButton.type = "button";
+            finishButton.className = "action-btn success";
+
+            finishButton.textContent = "✅ Encerrar entrega";
+
+            finishButton.style.display = "block";
+            finishButton.style.width = "100%";
+            finishButton.style.marginTop = "10px";
+
+            finishButton.addEventListener("click", () => {
+
+                finishCurrentDelivery(finishButton);
+
+            });
+
+            card.appendChild(finishButton);
+        }
+
         deliveryList.appendChild(card);
-
     });
-
 }
 
 
-/* =========================================
-   CARREGAR ROTAS NO MAPA
-========================================= */
+/* =====================================================
+   10. ATUALIZAR STATUS NO SUPABASE
+===================================================== */
+
+async function updateRouteStatusInCloud(route, status) {
+
+    const client = window.supabaseClient;
+
+    if (!client) {
+        throw new Error("Supabase não conectado.");
+    }
+
+    if (!route || !route.id) {
+        throw new Error("ID da entrega não encontrado.");
+    }
+
+    const { data, error } = await client
+        .from("entregas")
+        .update({
+            status: status,
+            updated_at: new Date().toISOString()
+        })
+        .eq("id", route.id)
+        .select("id")
+        .maybeSingle();
+
+    if (error) {
+        throw error;
+    }
+
+    if (!data) {
+        throw new Error(
+            "O Supabase não confirmou a atualização da entrega."
+        );
+    }
+
+    return data;
+}
+
+
+/* =====================================================
+   11. CARREGAR ENTREGAS NO MAPA
+===================================================== */
 
 if (loadRoutesBtn) {
-
     loadRoutesBtn.addEventListener("click", loadRoutes);
-
 }
-
 
 function loadRoutes() {
 
     if (!map) {
-        showAlert("Mapa ainda não foi inicializado.");
+        showAlert("O mapa ainda não foi inicializado.");
         return;
     }
 
@@ -485,47 +546,44 @@ function loadRoutes() {
         routeMarkers.push(marker);
 
         validRoutes++;
-
     });
 
     focusRoutes();
 
-    showAlert(
-        validRoutes + " entregas exibidas no mapa."
-    );
-
+    showAlert(validRoutes + " entregas exibidas no mapa.");
 }
 
 
-/* =========================================
-   AGRUPAR BAIRROS
-========================================= */
+/* =====================================================
+   12. AGRUPAR ENTREGAS POR BAIRRO
+===================================================== */
 
 if (groupRoutesBtn) {
-
     groupRoutesBtn.addEventListener("click", groupRoutes);
-
 }
-
 
 function groupRoutes() {
 
-    if (!map) return;
+    if (!map) {
+        showAlert("O mapa ainda não foi inicializado.");
+        return;
+    }
 
     groupedRoutes = {};
 
     importedRoutes.forEach(route => {
 
-        const bairro = normalizeText(route.bairro);
+        const neighborhood = normalizeText(route.bairro);
 
-        if (!bairro) return;
-
-        if (!groupedRoutes[bairro]) {
-            groupedRoutes[bairro] = [];
+        if (!neighborhood) {
+            return;
         }
 
-        groupedRoutes[bairro].push(route);
+        if (!groupedRoutes[neighborhood]) {
+            groupedRoutes[neighborhood] = [];
+        }
 
+        groupedRoutes[neighborhood].push(route);
     });
 
     clearMarkers();
@@ -534,232 +592,335 @@ function groupRoutes() {
 
         const routes = groupedRoutes[key];
 
-        if (routes.length > 1) {
+        if (routes.length <= 1) {
+            return;
+        }
 
-            const validRoute = routes.find(route =>
+        const validRoute = routes.find(route => {
+
+            return (
                 route.latitude !== null &&
                 route.longitude !== null
             );
 
-            if (!validRoute) return;
+        });
 
-            const marker = L.circleMarker(
-                [
-                    validRoute.latitude,
-                    validRoute.longitude
-                ],
-                {
-                    radius: 20,
-                    color: "#2563eb",
-                    fillColor: "#2563eb",
-                    fillOpacity: 0.8
-                }
-            ).addTo(map);
-
-            const popup = document.createElement("div");
-
-            const title = document.createElement("h3");
-            title.textContent = routes.length + " entregas";
-
-            const neighborhood = document.createElement("p");
-            neighborhood.textContent =
-                "Bairro: " + validRoute.bairro;
-
-            popup.appendChild(title);
-            popup.appendChild(neighborhood);
-
-            marker.bindPopup(popup);
-
-            routeMarkers.push(marker);
-
+        if (!validRoute) {
+            return;
         }
 
+        const marker = L.circleMarker(
+            [
+                validRoute.latitude,
+                validRoute.longitude
+            ],
+            {
+                radius: 20,
+                color: "#2563eb",
+                fillColor: "#2563eb",
+                fillOpacity: 0.8
+            }
+        ).addTo(map);
+
+        const popup = document.createElement("div");
+
+        const title = document.createElement("h3");
+        title.textContent = routes.length + " entregas";
+
+        const neighborhood = document.createElement("p");
+        neighborhood.textContent = "Bairro: " + validRoute.bairro;
+
+        popup.appendChild(title);
+        popup.appendChild(neighborhood);
+
+        marker.bindPopup(popup);
+
+        routeMarkers.push(marker);
     });
 
-    showAlert("Agrupamento de bairros concluído.");
-
+    showAlert("Agrupamento por bairro concluído.");
 }
 
 
-/* =========================================
-   INICIAR ROTAS
-========================================= */
+/* =====================================================
+   13. INICIAR CORRIDA
+===================================================== */
 
 if (startRouteBtn) {
-
     startRouteBtn.addEventListener("click", startRoutes);
-
 }
 
-
-function startRoutes() {
+async function startRoutes() {
 
     if (importedRoutes.length === 0) {
-
         showAlert("Importe uma planilha primeiro.");
-
         return;
-
     }
 
     if (routeStarted) {
+        showAlert("A corrida já está em andamento.");
+        return;
+    }
 
-        showAlert("As rotas já estão em andamento.");
+    // Procura a primeira entrega que não foi concluída.
+    currentRouteIndex = importedRoutes.findIndex(route => {
+
+        return route.status !== "concluida";
+
+    });
+
+    if (currentRouteIndex === -1) {
+
+        showAlert("Todas as entregas foram concluídas.");
+
+        updateDashboard();
+        updateProgress();
 
         return;
-
     }
 
     routeStarted = true;
 
-    currentRouteIndex = 0;
+    // Reserva uma aba para navegação.
+    const wazeWindow = window.open("about:blank", "_blank");
 
-    importedRoutes.forEach(route => {
-        route.status = "pendente";
-    });
-
-    updateDashboard();
-
-    nextRoute();
-
+    await nextRoute(wazeWindow);
 }
 
 
-/* =========================================
-   PRÓXIMA ENTREGA
-========================================= */
+/* =====================================================
+   14. AVANÇAR PARA A PRÓXIMA ENTREGA
+===================================================== */
 
-function nextRoute() {
+async function nextRoute(wazeWindow = null) {
 
-    if (!routeStarted) return;
+    if (!routeStarted) {
 
+        if (wazeWindow && !wazeWindow.closed) {
+            wazeWindow.close();
+        }
+
+        return;
+    }
+
+    // Ignora entregas já concluídas.
+    while (
+        currentRouteIndex < importedRoutes.length &&
+        importedRoutes[currentRouteIndex].status === "concluida"
+    ) {
+        currentRouteIndex++;
+    }
+
+    // Verifica se acabou a lista.
     if (currentRouteIndex >= importedRoutes.length) {
 
         routeStarted = false;
+        currentRouteIndex = -1;
 
-        routeTimer = null;
+        if (wazeWindow && !wazeWindow.closed) {
+            wazeWindow.close();
+        }
 
         updateDashboard();
+        updateProgress();
+        renderDeliveryList();
 
-        showAlert("Todas as rotas foram finalizadas.");
+        showAlert("🏁 Todas as entregas foram concluídas!");
 
         return;
-
     }
 
     const route = importedRoutes[currentRouteIndex];
 
-    if (
-        route.latitude === null ||
-        route.longitude === null
-    ) {
+    const previousStatus = route.status;
 
-        showAlert(
-            "Entrega sem coordenadas: " + route.atId
-        );
+    route.status = "em_rota";
 
-        currentRouteIndex++;
+    updateDashboard();
+    renderDeliveryList();
+
+    // Salva o início da entrega no Supabase.
+    try {
+
+        await updateRouteStatusInCloud(route, "em_rota");
+
+    } catch (error) {
+
+        console.error("Erro ao iniciar entrega:", error);
+
+        route.status = previousStatus;
+        routeStarted = false;
+
+        if (wazeWindow && !wazeWindow.closed) {
+            wazeWindow.close();
+        }
 
         updateDashboard();
+        renderDeliveryList();
 
-        updateProgress();
-
-        routeTimer = setTimeout(nextRoute, 1000);
-
-        return;
-
-    }
-
-    if (map) {
-
-        map.setView(
-            [route.latitude, route.longitude],
-            16
+        showAlert(
+            "Erro ao iniciar entrega: " + error.message
         );
 
+        return;
     }
 
-    document.querySelectorAll(".delivery").forEach(card => {
+    // Centraliza o mapa na entrega atual.
+    if (
+        map &&
+        route.latitude !== null &&
+        route.longitude !== null
+    ) {
 
-        card.classList.remove("active");
+        map.setView(
+            [
+                route.latitude,
+                route.longitude
+            ],
+            16
+        );
+    }
 
-    });
-
+    // Destaca o cartão da entrega.
     const activeCard = document.getElementById(
         "delivery-" + currentRouteIndex
     );
 
     if (activeCard) {
 
-        activeCard.classList.add("active");
-
         activeCard.scrollIntoView({
             behavior: "smooth",
             block: "nearest"
         });
-
     }
 
-    route.status = "em_rota";
-
-    openWaze(route.latitude, route.longitude);
-
-    currentRouteIndex++;
-
     updateDashboard();
-
     updateProgress();
 
-    routeTimer = setTimeout(() => {
+    // Abre o Waze quando houver coordenadas.
+    if (
+        route.latitude !== null &&
+        route.longitude !== null
+    ) {
 
-        if (!routeStarted) return;
+        navigateWazeWindow(
+            wazeWindow,
+            route.latitude,
+            route.longitude
+        );
 
+    } else {
+
+        if (wazeWindow && !wazeWindow.closed) {
+            wazeWindow.close();
+        }
+
+        showAlert(
+            "Esta entrega não possui coordenadas válidas."
+        );
+    }
+}
+
+
+/* =====================================================
+   15. ENCERRAR ENTREGA ATUAL
+===================================================== */
+
+async function finishCurrentDelivery(button) {
+
+    if (!routeStarted) {
+        showAlert("Inicie a corrida primeiro.");
+        return;
+    }
+
+    const route = importedRoutes[currentRouteIndex];
+
+    if (!route || route.status !== "em_rota") {
+        showAlert("Nenhuma entrega ativa encontrada.");
+        return;
+    }
+
+    if (button) {
+
+        button.disabled = true;
+        button.textContent = "Salvando conclusão...";
+    }
+
+    // Reserva a aba da próxima navegação.
+    const wazeWindow = window.open("about:blank", "_blank");
+
+    try {
+
+        // Primeiro atualiza no banco.
+        await updateRouteStatusInCloud(route, "concluida");
+
+        // Só depois confirma localmente.
         route.status = "concluida";
 
         updateDashboard();
-
+        updateProgress();
         renderDeliveryList();
 
-        nextRoute();
+        showAlert("✅ Entrega concluída e salva!");
 
-    }, 10000);
+        // Avança uma posição.
+        currentRouteIndex++;
 
+        // Abre a próxima entrega.
+        await nextRoute(wazeWindow);
+
+    } catch (error) {
+
+        console.error("Erro ao encerrar entrega:", error);
+
+        if (wazeWindow && !wazeWindow.closed) {
+            wazeWindow.close();
+        }
+
+        if (button) {
+
+            button.disabled = false;
+            button.textContent = "✅ Encerrar entrega";
+        }
+
+        showAlert(
+            "Não foi possível encerrar a entrega: " + error.message
+        );
+    }
 }
 
 
-/* =========================================
-   PARAR ROTAS
-========================================= */
+/* =====================================================
+   16. PAUSAR CORRIDA
+===================================================== */
 
 if (stopRouteBtn) {
-
     stopRouteBtn.addEventListener("click", stopRoutes);
-
 }
-
 
 function stopRoutes() {
 
-    routeStarted = false;
-
-    if (routeTimer) {
-
-        clearTimeout(routeTimer);
-
-        routeTimer = null;
-
+    if (!routeStarted) {
+        showAlert("Não existe corrida em andamento.");
+        return;
     }
 
+    routeStarted = false;
+
+    // Não altera o status da entrega atual.
+    // Ao iniciar novamente, ela será retomada.
+
     updateDashboard();
+    renderDeliveryList();
+    updateProgress();
 
-    showAlert("Rotas pausadas.");
-
+    showAlert("Corrida pausada. Você poderá continuar depois.");
 }
 
 
-/* =========================================
-   PROGRESSO
-========================================= */
+/* =====================================================
+   17. ATUALIZAR PROGRESSO
+===================================================== */
 
 function updateProgress() {
 
@@ -774,13 +935,17 @@ function updateProgress() {
         }
 
         return;
-
     }
 
-    const percent = Math.min(
-        100,
-        (currentRouteIndex / importedRoutes.length) * 100
-    );
+    const completed = importedRoutes.filter(route => {
+
+        return route.status === "concluida";
+
+    }).length;
+
+    const percent = (
+        completed / importedRoutes.length
+    ) * 100;
 
     if (progressFill) {
         progressFill.style.width = percent + "%";
@@ -789,42 +954,74 @@ function updateProgress() {
     if (progressText) {
         progressText.textContent = Math.floor(percent) + "%";
     }
-
 }
 
 
-/* =========================================
-   ABRIR WAZE
-========================================= */
+/* =====================================================
+   18. ABRIR WAZE
+===================================================== */
 
-function openWaze(lat, lng) {
+function buildWazeUrl(latitude, longitude) {
 
     if (
-        lat === null ||
-        lng === null ||
-        !Number.isFinite(Number(lat)) ||
-        !Number.isFinite(Number(lng))
+        latitude === null ||
+        longitude === null ||
+        latitude === undefined ||
+        longitude === undefined ||
+        !Number.isFinite(Number(latitude)) ||
+        !Number.isFinite(Number(longitude))
     ) {
-
-        showAlert("Esta entrega não possui coordenadas válidas.");
-
-        return;
-
+        return null;
     }
 
-    const url =
+    return (
         "https://waze.com/ul?ll=" +
-        encodeURIComponent(lat + "," + lng) +
-        "&navigate=yes";
+        encodeURIComponent(latitude + "," + longitude) +
+        "&navigate=yes"
+    );
+}
+
+function openWaze(latitude, longitude) {
+
+    const url = buildWazeUrl(latitude, longitude);
+
+    if (!url) {
+        showAlert("Esta entrega não possui coordenadas válidas.");
+        return;
+    }
 
     window.open(url, "_blank");
+}
 
+function navigateWazeWindow(wazeWindow, latitude, longitude) {
+
+    const url = buildWazeUrl(latitude, longitude);
+
+    if (!url) {
+
+        if (wazeWindow && !wazeWindow.closed) {
+            wazeWindow.close();
+        }
+
+        return;
+    }
+
+    if (wazeWindow && !wazeWindow.closed) {
+
+        wazeWindow.location.href = url;
+
+    } else {
+
+        showAlert(
+            "Utilize o botão Abrir no Waze da entrega atual."
+        );
+    }
 }
 
 
-/* =========================================
-   BUSCA
-========================================= */
+/* =====================================================
+   19. BUSCAR ENTREGAS
+===================================================== */
 
 if (searchInput) {
 
@@ -832,59 +1029,63 @@ if (searchInput) {
 
         const term = normalizeText(this.value);
 
-        const cards = document.querySelectorAll(".delivery");
+        document.querySelectorAll(".delivery").forEach(card => {
 
-        cards.forEach(card => {
+            const content = normalizeText(card.textContent);
 
-            const text = normalizeText(card.textContent);
-
-            card.style.display = text.includes(term)
+            card.style.display = content.includes(term)
                 ? ""
                 : "none";
-
         });
-
     });
-
 }
 
 
-/* =========================================
-   LOCALIZAÇÃO DO USUÁRIO
-========================================= */
+/* =====================================================
+   20. LOCALIZAÇÃO DO MOTORISTA
+===================================================== */
 
 function locateUser() {
 
     if (!navigator.geolocation) {
 
-        showAlert("Geolocalização não disponível neste navegador.");
+        showAlert("Geolocalização não disponível.");
 
         return;
-
     }
 
     navigator.geolocation.getCurrentPosition(
 
         position => {
 
-            const lat = position.coords.latitude;
-            const lng = position.coords.longitude;
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
 
-            if (!map) return;
+            if (!map) {
+                return;
+            }
 
-            map.setView([lat, lng], 15);
+            map.setView(
+                [latitude, longitude],
+                16
+            );
 
-            L.marker([lat, lng])
+            L.marker([
+                latitude,
+                longitude
+            ])
                 .addTo(map)
                 .bindPopup("Sua localização")
                 .openPopup();
-
         },
 
         error => {
 
-            console.warn("Erro de localização:", error.message);
+            console.error("Erro de localização:", error);
 
+            showAlert(
+                "Não foi possível obter sua localização."
+            );
         },
 
         {
@@ -892,19 +1093,19 @@ function locateUser() {
             timeout: 10000,
             maximumAge: 60000
         }
-
     );
-
 }
 
 
-/* =========================================
-   FOCAR ROTAS
-========================================= */
+/* =====================================================
+   21. FOCAR ENTREGAS NO MAPA
+===================================================== */
 
 function focusRoutes() {
 
-    if (!map) return;
+    if (!map) {
+        return;
+    }
 
     const bounds = [];
 
@@ -919,9 +1120,7 @@ function focusRoutes() {
                 route.latitude,
                 route.longitude
             ]);
-
         }
-
     });
 
     if (bounds.length > 0) {
@@ -930,58 +1129,51 @@ function focusRoutes() {
             padding: [30, 30],
             maxZoom: 16
         });
-
     }
-
 }
 
 
-/* =========================================
-   LIMPAR MARCADORES
-========================================= */
+/* =====================================================
+   22. LIMPAR MARCADORES
+===================================================== */
 
 function clearMarkers() {
 
-    if (!map) {
+    if (map) {
 
-        routeMarkers = [];
+        routeMarkers.forEach(marker => {
 
-        return;
+            map.removeLayer(marker);
 
+        });
     }
 
-    routeMarkers.forEach(marker => {
-
-        map.removeLayer(marker);
-
-    });
-
     routeMarkers = [];
-
 }
 
 
-/* =========================================
-   NORMALIZAR TEXTO
-========================================= */
+/* =====================================================
+   23. NORMALIZAR TEXTO
+===================================================== */
 
-function normalizeText(text) {
+function normalizeText(value) {
 
-    if (!text) return "";
+    if (value === null || value === undefined) {
+        return "";
+    }
 
-    return String(text)
+    return String(value)
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/\s+/g, " ")
         .trim();
-
 }
 
 
-/* =========================================
-   ALERTAS
-========================================= */
+/* =====================================================
+   24. MOSTRAR ALERTAS
+===================================================== */
 
 function showAlert(message) {
 
@@ -994,7 +1186,7 @@ function showAlert(message) {
     alertBox.style.right = "20px";
     alertBox.style.padding = "15px 20px";
     alertBox.style.background = "#2563eb";
-    alertBox.style.color = "white";
+    alertBox.style.color = "#ffffff";
     alertBox.style.borderRadius = "14px";
     alertBox.style.zIndex = "999999";
     alertBox.style.fontWeight = "600";
@@ -1008,22 +1200,20 @@ function showAlert(message) {
         alertBox.remove();
 
     }, 4000);
-
 }
 
 
-/* =========================================
-   INICIAR SISTEMA
-========================================= */
+/* =====================================================
+   25. INICIALIZAR SISTEMA
+===================================================== */
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", function() {
 
     initMap();
 
-    locateUser();
-
     updateDashboard();
-
     updateProgress();
+
+    console.log("ROUTIFY PREMIUM iniciado.");
 
 });
