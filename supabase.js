@@ -1,5 +1,5 @@
 
-const SUPABASE_URL = "COLE_SEU_PROJECT_URL";
+const SUPABASE_URL = "sb_publishable_KxEttyxTox06HCmpAadBIg_A8o-y0Ta";
 
 const SUPABASE_ANON_KEY = "COLE_SUA_PUBLISHABLE_KEY";
 
